@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reverse Kahoot - Gameplay</title>
+    <link rel="stylesheet" href="css/gameplay-base.css">
+    <link rel="stylesheet" href="css/gameplay-questions.css">
+    <link rel="stylesheet" href="css/gameplay-bonus.css">
+</head>
+<body>
+    <main class="game-container">
+        <header class="game-header">
+            <h1>Reverse Kahoot</h1>
+            <p id="question-progress">Question 1 of 3</p>
+            <div class="progress-container">
+                <div id="progress-bar"></div>
+            </div>
+        </header>
+
+        <section class="timer-section">
+            <p>Time remaining</p>
+            <h2 id="timer">30</h2>
+        </section>
+
+        <section class="question-section">
+            <p id="question-type-label" hidden>BONUS QUESTION</p>
+            <h2 id="question-text">Loading question...</h2>
+            <div id="answer-container" class="answer-grid"></div>
+        </section>
+
+        <section id="feedback-panel" aria-live="polite" hidden>
+            <h2 id="feedback-title"></h2>
+            <p id="feedback-message"></p>
+        </section>
+    </main>
+
+    <script src="js/questions.js"></script>
+    <script src="js/timer.js"></script>
+    <script src="js/gameplay.js"></script>
+</body>
+</html>
