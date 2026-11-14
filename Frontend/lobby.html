@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Reverse Kahoot - Lobby</title>
+        <link rel="stylesheet" href="lobby.css">
+    </head>
+  
+    <body>
+        <main class="lobby-container">
+            <header>
+                <h1>Reverse Kahoot</h1>
+            </header>
+
+            <section class="lobby-controls" aria-label="Room controls">
+                <div class="room-info">
+                    <h2>Room Code</h2>
+                    <p id="room-code">000000</p>
+                    <p>Enter this code to join the lobby.</p>
+                </div>
+
+                <a href="gameplay.html" class="start-button">Start Game</a>
+            </section>
+
+            <section class="players-section">
+                <h2>Players (<span id="player-count">#</span>)</h2>
+
+                <ul id="player-list">
+                    <!-- Sample players for now -->
+                    <li class="player-card host-card">
+                        <span class="player-avatar" aria-hidden="true">D</span>
+                        <span>Dave</span>
+                        <span class="host-label">Host</span>
+                    </li>
+
+                    <li class="player-card">
+                        <span class="player-avatar" aria-hidden="true">A</span>
+                        <span>Alexa</span>
+                    </li>
+
+                    <li class="player-card">
+                        <span class="player-avatar" aria-hidden="true">J</span>
+                        <span>Jordan</span>
+                    </li>
+                </ul>
+            </section>
+
+            <p class="waiting-message">Waiting for players…</p>
+        </main>
+    </body>
+</html>
