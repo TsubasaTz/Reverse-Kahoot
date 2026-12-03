@@ -1,6 +1,11 @@
--- Reverse Kahoot database schema
+-- Reverse Kahoot unified database setup
 -- CS4440 Group Project
--- Compatible with MySQL 5.7+ / Navicat
+-- Compatible with MySQL 5.5.53+ / Navicat
+-- Import this file to create all tables, six power-up types, and demo questions.
+-- All project modules use the same reverse_kahoot database.
+-- Re-running this file preserves existing tables and records.
+
+SET NAMES utf8mb4;
 
 CREATE DATABASE IF NOT EXISTS reverse_kahoot
   CHARACTER SET utf8mb4
@@ -245,8 +250,7 @@ INSERT INTO powerup_types (code, name, description) VALUES
   ('POINT_FREEZE', 'Point Freeze', 'Freeze point gains for everyone except the user for this round.'),
   ('FIFTY_FIFTY', '50 / 50 Guess', 'Remove two incorrect answer options for the player.')
 ON DUPLICATE KEY UPDATE
-  name = VALUES(name),
-  description = VALUES(description);
+  powerup_id = powerup_id;
 
 -- Example leaderboard query: top five players in one finished game.
 -- Replace 1 with the game_id.
@@ -256,4 +260,55 @@ ON DUPLICATE KEY UPDATE
 -- WHERE gp.game_id = 1
 -- ORDER BY gp.total_score DESC, gp.joined_at ASC
 -- LIMIT 5;
+
+-- Demo quiz: three regular questions and two bonus questions.
+-- Existing demo rows are kept when this file is imported again.
+START TRANSACTION;
+
+INSERT INTO quizzes (title, description, default_time_seconds, is_published)
+SELECT 'Reverse Kahoot Demo Quiz', 'Sample questions for database integration.', 30, 1
+FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM quizzes WHERE title = 'Reverse Kahoot Demo Quiz');
+SET @rk_quiz_id = (SELECT quiz_id FROM quizzes WHERE title = 'Reverse Kahoot Demo Quiz' ORDER BY quiz_id LIMIT 1);
+
+INSERT INTO questions (quiz_id, question_text, question_kind, question_type, question_order, time_seconds)
+VALUES
+  (@rk_quiz_id, 'What is the capital of Japan?', 'NORMAL', 'MULTIPLE_CHOICE', 1, 30),
+  (@rk_quiz_id, 'The Earth revolves around the Sun.', 'NORMAL', 'TRUE_FALSE', 2, 20),
+  (@rk_quiz_id, 'Which language runs in a web browser?', 'NORMAL', 'MULTIPLE_CHOICE', 3, 30),
+  (@rk_quiz_id, 'Which planet is known as the Red Planet?', 'BONUS', 'MULTIPLE_CHOICE', 4, 20),
+  (@rk_quiz_id, 'Which animal is the largest mammal in the world?', 'BONUS', 'MULTIPLE_CHOICE', 5, 20)
+ON DUPLICATE KEY UPDATE question_id = question_id;
+
+SET @rk_question_id = (SELECT question_id FROM questions WHERE quiz_id = @rk_quiz_id AND question_order = 1);
+INSERT INTO answer_options (question_id, option_text, is_correct, option_order)
+VALUES (@rk_question_id, 'Seoul', 0, 0), (@rk_question_id, 'Tokyo', 1, 1),
+       (@rk_question_id, 'Beijing', 0, 2), (@rk_question_id, 'Bangkok', 0, 3)
+ON DUPLICATE KEY UPDATE option_id = option_id;
+
+SET @rk_question_id = (SELECT question_id FROM questions WHERE quiz_id = @rk_quiz_id AND question_order = 2);
+INSERT INTO answer_options (question_id, option_text, is_correct, option_order)
+VALUES (@rk_question_id, 'True', 1, 0), (@rk_question_id, 'False', 0, 1)
+ON DUPLICATE KEY UPDATE option_id = option_id;
+
+SET @rk_question_id = (SELECT question_id FROM questions WHERE quiz_id = @rk_quiz_id AND question_order = 3);
+INSERT INTO answer_options (question_id, option_text, is_correct, option_order)
+VALUES (@rk_question_id, 'Java', 0, 0), (@rk_question_id, 'C++', 0, 1),
+       (@rk_question_id, 'JavaScript', 1, 2), (@rk_question_id, 'Python', 0, 3)
+ON DUPLICATE KEY UPDATE option_id = option_id;
+
+SET @rk_question_id = (SELECT question_id FROM questions WHERE quiz_id = @rk_quiz_id AND question_order = 4);
+INSERT INTO answer_options (question_id, option_text, is_correct, option_order)
+VALUES (@rk_question_id, 'Venus', 0, 0), (@rk_question_id, 'Mars', 1, 1),
+       (@rk_question_id, 'Jupiter', 0, 2), (@rk_question_id, 'Saturn', 0, 3)
+ON DUPLICATE KEY UPDATE option_id = option_id;
+
+SET @rk_question_id = (SELECT question_id FROM questions WHERE quiz_id = @rk_quiz_id AND question_order = 5);
+INSERT INTO answer_options (question_id, option_text, is_correct, option_order)
+VALUES (@rk_question_id, 'Elephant', 0, 0), (@rk_question_id, 'Giraffe', 0, 1),
+       (@rk_question_id, 'Blue Whale', 1, 2), (@rk_question_id, 'Shark', 0, 3)
+ON DUPLICATE KEY UPDATE option_id = option_id;
+
+COMMIT;
+SELECT DATABASE() AS database_name, @rk_quiz_id AS demo_quiz_id;
 

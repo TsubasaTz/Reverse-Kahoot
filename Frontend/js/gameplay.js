@@ -13,20 +13,24 @@
     const feedbackTitle = document.getElementById("feedback-title");
     const feedbackMessage = document.getElementById("feedback-message");
 
-    const gameQuestions = questions.flatMap((question, index) => {
-        const sequence = [{ ...question, isBonus: false }];
-        const regularQuestionCount = index + 1;
+    let gameQuestions = [];
 
-        if (regularQuestionCount % 3 === 0) {
-            const bonusQuestion = bonusQuestions[regularQuestionCount / 3 - 1];
+    function buildQuestionSequence() {
+        return questions.flatMap((question, index) => {
+            const sequence = [{ ...question, isBonus: false }];
+            const regularQuestionCount = index + 1;
 
-            if (bonusQuestion) {
-                sequence.push({ ...bonusQuestion, isBonus: true });
+            if (regularQuestionCount % 3 === 0) {
+                const bonusQuestion = bonusQuestions[regularQuestionCount / 3 - 1];
+
+                if (bonusQuestion) {
+                    sequence.push({ ...bonusQuestion, isBonus: true });
+                }
             }
-        }
 
-        return sequence;
-    });
+            return sequence;
+        });
+    }
 
     function displayQuestion() {
         clearTimeout(autoNextTimeout);
@@ -73,14 +77,30 @@
         });
     }
 
-    function selectAnswer(index) {
+    async function selectAnswer(index) {
         if (hasSubmitted) return;
 
         hasSubmitted = true;
         lockAnswers();
 
         const question = gameQuestions[currentQuestionIndex];
-        if (index === question.correctAnswer) {
+        let result;
+        try {
+            result = await checkQuestionAnswer(question.id, index);
+        } catch (error) {
+            showFeedback("Connection error", "Could not check your answer. Try again when the backend is available.", "incorrect");
+            const retry = document.createElement("button");
+            retry.type = "button";
+            retry.textContent = "Retry answer";
+            retry.addEventListener("click", () => {
+                retry.remove();
+                hasSubmitted = false;
+                selectAnswer(index);
+            }, { once: true });
+            feedbackPanel.appendChild(retry);
+            return;
+        }
+        if (result.correct) {
             const title = question.isBonus
                 ? "Bonus completed! 🎉"
                 : "Correct! 🎉";
@@ -142,5 +162,21 @@
         progressBar.style.width = "100%";
     }
 
-    displayQuestion();
+    async function startQuiz() {
+        progress.textContent = "Loading quiz...";
+        answerContainer.replaceChildren();
+        try {
+            await questionsReady;
+            gameQuestions = buildQuestionSequence();
+            displayQuestion();
+        } catch (error) {
+            stopTimer();
+            questionText.textContent = "Could not load questions";
+            progress.textContent = "Quiz unavailable";
+            showFeedback("Database connection needed", "Check the backend database settings and import the sample quiz, then reload this page.", "incorrect");
+            console.error("Question loading failed:", error.message);
+        }
+    }
+
+    startQuiz();
 })();

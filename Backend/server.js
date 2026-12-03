@@ -3,12 +3,16 @@ const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 const cors = require("cors");
+const path = require("path");
+const { createQuestionRouter } = require("./question-routes");
 
 const app = express();
 const server = http.createServer(app);
 
 app.use(cors());
 app.use(express.json());
+app.use("/api", createQuestionRouter());
+app.use(express.static(path.join(__dirname, "..", "Frontend"), { index: false }));
 
 const io = new Server(server, {
     cors: {
