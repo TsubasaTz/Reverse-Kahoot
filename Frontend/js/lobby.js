@@ -162,7 +162,7 @@
         statusMessage.textContent = "Starting game...";
 
         socket.timeout(10000).emit(
-            "start-game",
+            "start game",
             { roomCode: currentRoomCode },
             (error, response) => {
                 if (error || !response || !response.ok) {
@@ -183,7 +183,7 @@
         }
     });
 
-    socket?.on("lobby-updated", (data) => {
+    socket?.on("lobby updated", (data) => {
         if (data.roomCode === currentRoomCode) {
             showPlayers(data.players);
         }

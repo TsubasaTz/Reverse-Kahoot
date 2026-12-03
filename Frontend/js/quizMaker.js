@@ -6,7 +6,7 @@
     function createRoom() {
         statusMessage.textContent = "Creating room...";
 
-        socket.timeout(10000).emit("create-room", (error, response) => {
+        socket.timeout(10000).emit("create room", (error, response) => {
             if (error || !response || !response.ok) {
                 statusMessage.textContent = "Could not create room. Please try again.";
                 createRoomButton.disabled = false;
