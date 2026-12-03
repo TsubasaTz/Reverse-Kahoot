@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reverse Kahoot - Create Quiz</title>
+    <link rel="stylesheet" href="css/quiz-creator.css">
+</head>
+<body>
+    <main class="creator-container">
+        <header class="creator-header">
+            <a href="index.html" class="back-link">← Home</a>
+            <h1>Create a Quiz</h1>
+            <p>Add your questions, save your quiz, then try it out.</p>
+            <p>A bonus question appears after every three regular questions.
+                Add your own bonus questions below, or use the built-in bonus question.</p>
+        </header>
+
+        <form id="quiz-form" class="quiz-form">
+            <section class="quiz-details card">
+                <label>
+                    Quiz title
+                    <input id="quiz-title" type="text" maxlength="150" required
+                        placeholder="Example: General Knowledge">
+                </label>
+
+                <label>
+                    Description
+                    <textarea id="quiz-description" maxlength="500"
+                        placeholder="Optional description"></textarea>
+                </label>
+
+                <label>
+                    Default time per question (seconds)
+                    <input id="default-time" type="number" min="5" max="300" value="30" required>
+                </label>
+            </section>
+
+            <section>
+                <div class="section-heading">
+                    <h2>Questions</h2>
+                    <button id="add-question" class="secondary-button" type="button">+ Add question</button>
+                </div>
+                <div id="questions-list"></div>
+            </section>
+
+            <div class="form-actions">
+                <button class="primary-button" type="submit">Save quiz</button>
+                <p id="form-status" role="status" aria-live="polite"></p>
+            </div>
+        </form>
+    </main>
+
+    <script src="js/quizCreator.js"></script>
+</body>
+</html>
+

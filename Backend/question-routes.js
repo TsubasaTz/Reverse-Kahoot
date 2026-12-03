@@ -1,5 +1,6 @@
 const express = require("express");
 const { getPool } = require("./db");
+const { validateQuiz, createQuiz } = require("./quiz-store");
 
 function validId(value) {
     const id = /^\d+$/.test(value) ? Number(value) : NaN;
@@ -9,6 +10,19 @@ function validId(value) {
 function createQuestionRouter(database) {
     const router = express.Router();
     const connection = () => database || getPool();
+
+    router.post("/quizzes", async (req, res, next) => {
+        let quiz;
+        try {
+            quiz = validateQuiz(req.body);
+        } catch (error) {
+            return res.status(400).json({ error: error.message });
+        }
+        try {
+            const quizId = await createQuiz(connection(), quiz);
+            res.status(201).json({ quizId });
+        } catch (error) { next(error); }
+    });
 
     router.get("/quizzes", async (req, res, next) => {
         try {
