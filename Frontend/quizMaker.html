@@ -1,0 +1,36 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reverse Kahoot - Create Room</title>
+    <link rel="stylesheet" href="css/quizMaker.css">
+</head>
+
+<body>
+    <main class="create-room-container">
+        <header class="create-room-header">
+            <h1>REVERSE <span>KAHOOT</span></h1>
+            <p>Create a room and invite your friends to play.</p>
+        </header>
+
+        <section class="create-room-content" aria-labelledby="create-room-title">
+            <h2 id="create-room-title">Create a Game Room</h2>
+            <p>Your room code will be ready to share as soon as the room is created.</p>
+
+            <button id="create-room-button" type="button">
+                Create Room
+            </button>
+
+            <p id="status-message" role="status" aria-live="polite"></p>
+        </section>
+
+        <a class="back-link" href="home.html">Back to Home</a>
+    </main>
+
+    <script src="http://localhost:3000/socket.io/socket.io.js"></script>
+    <script src="js/socket.js"></script>
+    <script src="js/quizMaker.js"></script>
+</body>
+</html>
