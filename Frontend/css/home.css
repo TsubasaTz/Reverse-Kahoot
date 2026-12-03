@@ -122,6 +122,16 @@ body {
     border-color: #feb4da;
 }
 
+.quiz-button {
+    grid-column: 1 / -1;
+    min-height: 150px;
+    background: #0f766e;
+}
+
+.quiz-button:hover {
+    border-color: #5eead4;
+}
+
 .button-icon {
     font-size: 48px;
 }
