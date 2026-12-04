@@ -1,7 +1,11 @@
 (() => {
-    let currentQuestionIndex = 0;
-    let hasSubmitted = false;
-    let autoNextTimeout = null;
+    const socket = window.socket;
+    const roomCode = sessionStorage.getItem("roomCode");
+    const playerToken = sessionStorage.getItem("playerToken");
+    const hostToken = sessionStorage.getItem("hostToken");
+
+    let state = null;
+    let submitting = false;
 
     const questionTypeLabel = document.getElementById("question-type-label");
     const gameContainer = document.querySelector(".game-container");
@@ -13,170 +17,195 @@
     const feedbackTitle = document.getElementById("feedback-title");
     const feedbackMessage = document.getElementById("feedback-message");
 
-    let gameQuestions = [];
-
-    function buildQuestionSequence() {
-        return questions.flatMap((question, index) => {
-            const sequence = [{ ...question, isBonus: false }];
-            const regularQuestionCount = index + 1;
-
-            if (regularQuestionCount % 3 === 0) {
-                const bonusQuestion = bonusQuestions[regularQuestionCount / 3 - 1];
-
-                if (bonusQuestion) {
-                    sequence.push({ ...bonusQuestion, isBonus: true });
-                }
-            }
-
-            return sequence;
-        });
-    }
-
-    function displayQuestion() {
-        clearTimeout(autoNextTimeout);
-        stopTimer();
-
-        const question = gameQuestions[currentQuestionIndex];
-        if (!question) {
-            finishQuiz();
-            return;
-        }
-
-        hasSubmitted = false;
-        questionText.textContent = question.question;
-        progress.textContent =
-            `Question ${currentQuestionIndex + 1} of ${gameQuestions.length}`;
-        progressBar.style.width =
-            `${((currentQuestionIndex + 1) / gameQuestions.length) * 100}%`;
-        answerContainer.replaceChildren();
-        feedbackPanel.hidden = true;
-        feedbackPanel.className = "";
-        questionTypeLabel.hidden = !question.isBonus;
-        gameContainer.classList.toggle("bonus-mode", question.isBonus);
-
-        question.answers.forEach((answer, index) => {
-            const button = document.createElement("button");
-            button.textContent = answer;
-            button.className = "answer-button";
-            button.type = "button";
-            button.addEventListener("click", () => selectAnswer(index));
-            answerContainer.appendChild(button);
-        });
-
-        startTimer(question.timeLimit, () => {
-            if (hasSubmitted) return;
-
-            hasSubmitted = true;
-            lockAnswers();
-            showFeedback(
-                "Time's up!",
-                "You didn't answer in time. Moving to the next question...",
-                "incorrect"
-            );
-            scheduleNextQuestion();
-        });
-    }
-
-    async function selectAnswer(index) {
-        if (hasSubmitted) return;
-
-        hasSubmitted = true;
-        lockAnswers();
-
-        const question = gameQuestions[currentQuestionIndex];
-        let result;
-        try {
-            result = await checkQuestionAnswer(question.id, index);
-        } catch (error) {
-            showFeedback("Connection error", "Could not check your answer. Try again when the backend is available.", "incorrect");
-            const retry = document.createElement("button");
-            retry.type = "button";
-            retry.textContent = "Retry answer";
-            retry.addEventListener("click", () => {
-                retry.remove();
-                hasSubmitted = false;
-                selectAnswer(index);
-            }, { once: true });
-            feedbackPanel.appendChild(retry);
-            return;
-        }
-        if (result.correct) {
-            const title = question.isBonus
-                ? "Bonus completed! 🎉"
-                : "Correct! 🎉";
-            const message = question.isBonus
-                ? "You answered correctly and earned a random power-up!"
-                : "Great job! You got the answer right.";
-
-            showFeedback(title, message, "correct");
-        } else {
-            showFeedback(
-                "Incorrect!",
-                "Better luck on the next question!",
-                "incorrect"
-            );
-        }
-
-        scheduleNextQuestion();
-    }
-
-    function lockAnswers() {
-        stopTimer();
-        answerContainer.querySelectorAll(".answer-button").forEach((button) => {
-            button.disabled = true;
-        });
-    }
-
-    function showFeedback(title, message, style) {
+    function showFeedback(title, message, style = "") {
         feedbackPanel.hidden = false;
         feedbackPanel.className = style;
         feedbackTitle.textContent = title;
         feedbackMessage.textContent = message;
     }
 
-    function scheduleNextQuestion() {
-        clearTimeout(autoNextTimeout);
-        autoNextTimeout = setTimeout(nextQuestion, 2000);
+    function lockAnswers() {
+        answerContainer.querySelectorAll(".answer-button").forEach(button => {
+            button.disabled = true;
+        });
     }
 
-    function nextQuestion() {
-        clearTimeout(autoNextTimeout);
+    function displayQuestion(nextState) {
+        state = nextState;
+
+        if (state.submitted || state.phase !== "question") {
+            submitting = false;
+        }
+
         stopTimer();
-        currentQuestionIndex++;
-        displayQuestion();
-    }
-
-    function finishQuiz() {
-        clearTimeout(autoNextTimeout);
-        stopTimer();
-        questionTypeLabel.hidden = true;
-        gameContainer.classList.remove("bonus-mode");
-        questionText.textContent = "Quiz Completed! 🎉";
         answerContainer.replaceChildren();
-        feedbackPanel.hidden = false;
-        feedbackPanel.className = "correct";
-        feedbackTitle.textContent = "Well Done!";
-        feedbackMessage.textContent =
-            "You have completed all the questions. Thanks for playing Reverse Kahoot!";
-        progress.textContent = "Quiz Finished!";
-        progressBar.style.width = "100%";
-    }
+        feedbackPanel.hidden = true;
 
-    async function startQuiz() {
-        progress.textContent = "Loading quiz...";
-        answerContainer.replaceChildren();
-        try {
-            await questionsReady;
-            gameQuestions = buildQuestionSequence();
-            displayQuestion();
-        } catch (error) {
-            stopTimer();
-            questionText.textContent = "Could not load questions";
-            progress.textContent = "Quiz unavailable";
-            showFeedback("Database connection needed", "Check the backend database settings and import the sample quiz, then reload this page.", "incorrect");
-            console.error("Question loading failed:", error.message);
+        if (state.phase === "finished") {
+            questionTypeLabel.hidden = true;
+            gameContainer.classList.remove("bonus-mode");
+            questionText.textContent = "Quiz Completed! 🎉";
+            progress.textContent = "Quiz Finished!";
+            progressBar.style.width = "100%";
+            document.getElementById("timer").textContent = "0";
+
+            showFeedback(
+                "Well Done!",
+                "The room has completed the quiz.",
+                "correct"
+            );
+            return;
+        }
+
+        const question = state.question;
+
+        questionText.textContent = question.question;
+        questionTypeLabel.hidden = !question.isBonus;
+        gameContainer.classList.toggle("bonus-mode", question.isBonus);
+
+        progress.textContent = `Question ${state.questionIndex + 1} of ${state.totalQuestions}`;
+
+        progressBar.style.width = `${((state.questionIndex + 1) / state.totalQuestions) * 100}%`;
+
+        question.answers.forEach((answer, index) => {
+            const button = document.createElement("button");
+
+            button.type = "button";
+            button.className = "answer-button";
+            button.textContent = answer;
+
+            button.disabled = submitting || state.submitted || state.phase !== "question";
+
+            button.addEventListener("click", () => selectAnswer(index));
+            answerContainer.appendChild(button);
+        });
+
+        const title = state.isCorrect ? "Correct! 🎉" : "Incorrect!";
+        const style = state.isCorrect ? "correct" : "incorrect";
+
+        if (state.phase === "feedback") {
+            document.getElementById("timer").textContent = "0";
+
+            showFeedback(
+                state.submitted ? title : "Time's up!",
+                `Correct answer: ${question.answers[state.correctAnswer]}. Moving to next question`,
+                style
+            );
+            return;
+        }
+
+        if (state.submitted) {
+            showFeedback(title, "Waiting for other players...", style);
+        } else if (submitting) {
+            showFeedback("Submitting...", "Waiting for the server.");
+        }
+
+        const remaining = Math.max(
+            0,
+            Math.ceil((state.deadline - state.serverNow) / 1000)
+        );
+
+        const timeUp = () => {
+            lockAnswers();
+
+            if (!state.submitted) {
+                showFeedback(
+                    "Time's up!",
+                    "Waiting for the server...",
+                    "incorrect"
+                );
+            }
+
+            // No nextQuestion() here. Wait for the server.
+        };
+
+        if (remaining > 0) {
+            startTimer(remaining, timeUp);
+        } else {
+            document.getElementById("timer").textContent = "0";
+            timeUp();
         }
     }
 
-    startQuiz();
+    function rejoinGame() {
+        if (!roomCode || !playerToken) {
+            questionText.textContent = "Create or join a room from the home page first.";
+            return;
+        }
+
+        socket.timeout(10000).emit("join-room", {
+            roomCode,
+            playerToken,
+            ...(hostToken ? { hostToken } : {})
+        }, (error, response) => {
+            if (error || !response?.ok) {
+                showFeedback(
+                    "Could not join",
+                    response?.message || "Check your connection.",
+                    "incorrect"
+                );
+                return;
+            }
+
+            if (response.gameState) {
+                displayQuestion(response.gameState);
+            } else {
+                showFeedback(
+                    "Waiting...",
+                    "The host has not started the game yet."
+                );
+            }
+        });
+    }
+
+    function selectAnswer(answerIndex) {
+        if (
+            !socket.connected ||
+            !state ||
+            submitting ||
+            state.submitted ||
+            state.phase !== "question"
+        ) {
+            return;
+        }
+
+        submitting = true;
+        lockAnswers();
+
+        showFeedback(
+            "Submitting...",
+            "Sending your answer to the server."
+        );
+
+        socket.timeout(10000).emit("submit-answer", {
+            questionIndex: state.questionIndex,
+            answerIndex
+        }, (error, response) => {
+            if (error || !response?.ok) {
+                submitting = false;
+
+                if (socket.connected) {
+                    rejoinGame();
+                }
+            }
+        });
+    }
+
+    socket.on("game-state", displayQuestion);
+    socket.on("connect", rejoinGame);
+
+    socket.on("disconnect", () => {
+        submitting = false;
+        stopTimer();
+        lockAnswers();
+
+        showFeedback(
+            "Disconnected",
+            "Reconnecting to the game..."
+        );
+    });
+
+    if (socket.connected) {
+        rejoinGame();
+    }
 })();

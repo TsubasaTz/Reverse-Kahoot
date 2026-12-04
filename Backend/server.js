@@ -1,10 +1,10 @@
-
 const express = require("express");
 const http = require("http");
 const { Server } = require("socket.io");
 const cors = require("cors");
 const path = require("path");
 const { createQuestionRouter } = require("./question-routes");
+const { getPool } = require("./db");
 
 const app = express();
 const server = http.createServer(app);
@@ -35,38 +35,191 @@ function generateRoomCode() {
 
 function getPlayerList(room) {
     return room.players.map((player, index) => ({
-        id: player.id,
+        id: player.token,
         name: `Player ${index + 1}`,
         isHost: player.isHost
     }));
+}
+
+// Load the newest published quiz once for the entire room.
+async function loadGameQuestions() {
+    const [rows] = await getPool().query(`
+        SELECT q.question_id, q.question_text, q.question_kind,
+            COALESCE(q.time_seconds, z.default_time_seconds) AS time_seconds,
+            o.option_id, o.option_text, o.is_correct
+        FROM questions q
+        JOIN quizzes z ON z.quiz_id = q.quiz_id
+        LEFT JOIN answer_options o ON o.question_id = q.question_id
+        WHERE q.quiz_id = (
+            SELECT z2.quiz_id
+            FROM quizzes z2
+            WHERE z2.is_published = 1 AND EXISTS (
+                SELECT 1
+                FROM questions q2
+                WHERE q2.quiz_id = z2.quiz_id
+                    AND q2.question_kind = 'NORMAL'
+            )
+            ORDER BY z2.quiz_id DESC
+            LIMIT 1
+        )
+        ORDER BY q.question_order, o.option_order, o.option_id
+    `);
+
+    const loaded = new Map();
+
+    for (const row of rows) {
+        if (!loaded.has(row.question_id)) {
+            loaded.set(row.question_id, {
+                question: row.question_text,
+                isBonus: row.question_kind === "BONUS",
+                timeLimit: Number(row.time_seconds),
+                answers: [],
+                correctAnswer: -1,
+                correctCount: 0
+            });
+        }
+
+        const question = loaded.get(row.question_id);
+
+        if (row.option_id != null) {
+            if (Number(row.is_correct) === 1) {
+                question.correctAnswer = question.answers.length;
+                question.correctCount++;
+            }
+
+            question.answers.push(row.option_text);
+        }
+    }
+
+    const all = [...loaded.values()];
+
+    if (all.some(question =>
+        question.answers.length < 2 ||
+        question.answers.length > 4 ||
+        question.correctCount !== 1 ||
+        !Number.isInteger(question.timeLimit) ||
+        question.timeLimit < 5 ||
+        question.timeLimit > 300
+    )) {
+        throw new Error("A database question is invalid.");
+    }
+
+    all.forEach(question => delete question.correctCount);
+
+    const regular = all.filter(question => !question.isBonus);
+    const bonus = all.filter(question => question.isBonus);
+
+    if (!regular.length) {
+        throw new Error("No published quiz has regular questions.");
+    }
+
+    return regular.flatMap((question, index) => {
+        const sequence = [question];
+
+        if ((index + 1) % 3 === 0 && bonus[(index + 1) / 3 - 1]) {
+            sequence.push(bonus[(index + 1) / 3 - 1]);
+        }
+
+        return sequence;
+    });
+}
+
+// Build a player's view without exposing the answer key during the question.
+function getGameState(room, player) {
+    const current = room.questions[room.questionIndex];
+
+    return {
+        phase: room.phase,
+        questionIndex: room.questionIndex,
+        totalQuestions: room.questions.length,
+        deadline: room.deadline,
+        serverNow: Date.now(),
+        submitted: room.answers.has(player.token),
+        isCorrect: room.answers.get(player.token) ?? null,
+
+        question: current ? {
+            question: current.question,
+            answers: current.answers,
+            isBonus: current.isBonus,
+            timeLimit: current.timeLimit
+        } : null,
+
+        correctAnswer: room.phase === "feedback"
+            ? current.correctAnswer
+            : null
+    };
+}
+
+function sendGameState(room) {
+    room.players.forEach(player => {
+        if (player.socketId) {
+            io.to(player.socketId).emit("game-state", getGameState(room, player));
+        }
+    });
+}
+
+function everyoneAnswered(room) {
+    return room.players.length > 0 &&
+        room.players.every(player => room.answers.has(player.token));
+}
+
+function startQuestion(room) {
+    clearTimeout(room.gameTimeout);
+    room.answers = new Map();
+
+    const question = room.questions[room.questionIndex];
+
+    if (!question) {
+        room.phase = "finished";
+        room.deadline = null;
+    } else {
+        room.phase = "question";
+        room.deadline = Date.now() + question.timeLimit * 1000;
+
+        room.gameTimeout = setTimeout(() => {
+            endQuestion(room);
+        }, question.timeLimit * 1000);
+    }
+
+    sendGameState(room);
+}
+
+function endQuestion(room) {
+    if (room.phase !== "question") return;
+
+    clearTimeout(room.gameTimeout);
+    room.phase = "feedback";
+    sendGameState(room);
+
+    room.gameTimeout = setTimeout(() => {
+        room.questionIndex++;
+        startQuestion(room);
+    }, 2000);
 }
 
 app.get("/", (req, res) => {
     res.send("Reverse Kahoot server is running!");
 });
 
-io.on("connection", (socket) => {
-    console.log("Player connected:", socket.id);
-
-    socket.on("create room", (callback) => {
+io.on("connection", socket => {
+    socket.on("create room", callback => {
         const roomCode = generateRoomCode();
-        const hostToken = Math.random().toString(36).slice(2) +
-                          Math.random().toString(36).slice(2);
+        const hostToken = require("crypto").randomUUID();
 
         rooms[roomCode] = {
             hostToken,
             players: [],
             started: false,
-            hostSocketId: null
+            starting: false,
+            phase: "lobby",
+            questions: [],
+            questionIndex: 0,
+            answers: new Map(),
+            deadline: null,
+            gameTimeout: null
         };
 
-        console.log("Room created:", roomCode);
-
-        callback({
-            ok: true,
-            roomCode,
-            hostToken
-        });
+        callback({ ok: true, roomCode, hostToken });
     });
 
     socket.on("join-room", (data, callback) => {
@@ -77,61 +230,81 @@ io.on("connection", (socket) => {
             return callback({ ok: false, message: "Room not found." });
         }
 
-        if (room.started) {
-            return callback({ ok: false, message: "This game has already started." });
+        if (typeof data.playerToken !== "string" || !data.playerToken) {
+            return callback({
+                ok: false,
+                message: "Missing player session."
+            });
+        }
+
+        if (socket.data.roomCode && socket.data.roomCode !== roomCode) {
+            return callback({
+                ok: false,
+                message: "Reload before joining another room."
+            });
         }
 
         const isHost = data.hostToken === room.hostToken;
 
         if (data.hostToken && !isHost) {
-            return callback({ ok: false, message: "Invalid host session." });
+            return callback({
+                ok: false,
+                message: "Invalid host session."
+            });
         }
 
         let player = room.players.find(
-            p => p.token === data.playerToken
+            player => player.token === data.playerToken
         );
+
+        // Existing players may reconnect after the game starts.
+        if (!player && (room.started || room.starting)) {
+            return callback({
+                ok: false,
+                message: "This game has already started."
+            });
+        }
+
+        if (player && player.isHost !== isHost) {
+            return callback({
+                ok: false,
+                message: "Invalid player session."
+            });
+        }
 
         if (!player) {
             player = {
-                id: data.playerToken,
                 token: data.playerToken,
-                socketId: socket.id,
                 isHost
             };
 
             room.players.push(player);
-        } else {
-            player.socketId = socket.id;
         }
 
-        if (isHost) {
-            room.hostSocketId = socket.id;
-        }
+        clearTimeout(player.removalTimeout);
+        player.socketId = socket.id;
 
         socket.data.roomCode = roomCode;
-        socket.data.playerToken = data.playerToken;
-
+        socket.data.playerToken = player.token;
         socket.join(roomCode);
-
-        const players = getPlayerList(room);
-
-        io.to(roomCode).emit("lobby updated", {
-            roomCode,
-            players,
-            isHost: false
-        });
 
         callback({
             ok: true,
             roomCode,
-            players,
-            isHost
+            players: getPlayerList(room),
+            isHost: player.isHost,
+            gameState: room.started ? getGameState(room, player) : null
         });
 
-        console.log(`${player.id} joined room ${roomCode}`);
+        if (!room.started) {
+            io.to(roomCode).emit("lobby updated", {
+                roomCode,
+                players: getPlayerList(room)
+            });
+        }
     });
 
-    socket.on("start game", (data, callback) => {
+    socket.on("start game", async (data, callback) => {
         const roomCode = String(data.roomCode || "").trim();
         const room = rooms[roomCode];
 
@@ -139,49 +312,129 @@ io.on("connection", (socket) => {
             return callback({ ok: false, message: "Room not found." });
         }
 
-        if (socket.id !== room.hostSocketId) {
-            return callback({ ok: false, message: "Only the host can start the game." });
+        const host = room.players.find(player => player.socketId === socket.id && player.isHost);
+
+        if (!host) {
+            return callback({
+                ok: false,
+                message: "Only the host can start the game."
+            });
         }
 
-        if (room.started) {
-            return callback({ ok: false, message: "The game has already started." });
+        if (room.started || room.starting) {
+            return callback({
+                ok: false,
+                message: "The game is already starting or started."
+            });
         }
 
-        room.started = true;
+        room.starting = true;
 
-        io.to(roomCode).emit("game-started");
+        try {
+            const questions = await loadGameQuestions();
+
+            if (rooms[roomCode] !== room) {
+                return callback({
+                    ok: false,
+                    message: "Room expired."
+                });
+            }
+
+            room.questions = questions;
+            room.started = true;
+
+            startQuestion(room);
+            io.to(roomCode).emit("game-started");
+
+            callback({ ok: true });
+        } catch (error) {
+            console.error("Could not start quiz:", error.code || error.message);
+
+            callback({
+                ok: false,
+                message: "Could not load the quiz. Check the database connection and published questions."
+            });
+        } finally {
+            room.starting = false;
+        }
+    });
+
+    socket.on("submit-answer", (data, callback) => {
+        const room = rooms[socket.data.roomCode];
+        const player = room?.players.find(player => player.socketId === socket.id);
+
+        if (!player || room.phase !== "question") {
+            return callback({
+                ok: false,
+                message: "Question is not accepting answers."
+            });
+        }
+
+        if (Date.now() >= room.deadline) {
+            endQuestion(room);
+            return callback({ ok: false, message: "Time is up." });
+        }
+
+        if (data.questionIndex !== room.questionIndex || room.answers.has(player.token)) {
+            return callback({
+                ok: false,
+                message: "Old or duplicate answer."
+            });
+        }
+
+        const question = room.questions[room.questionIndex];
+
+        if (!Number.isInteger(data.answerIndex) || data.answerIndex < 0 || data.answerIndex >= question.answers.length) {
+            return callback({
+                ok: false,
+                message: "Invalid answer."
+            });
+        }
+
+        room.answers.set(player.token, data.answerIndex === question.correctAnswer);
 
         callback({ ok: true });
 
-        console.log("Game started in room:", roomCode);
+        if (everyoneAnswered(room)) {
+            endQuestion(room);
+        } else {
+            sendGameState(room);
+        }
     });
 
     socket.on("disconnect", () => {
         const roomCode = socket.data.roomCode;
+        const room = rooms[roomCode];
+        const player = room?.players.find(player => player.socketId === socket.id);
 
-        if (roomCode && rooms[roomCode]) {
-            const room = rooms[roomCode];
+        if (!player) return;
 
-            room.players = room.players.filter(
-                player => player.socketId !== socket.id
-            );
+        player.socketId = null;
 
-            if (room.hostSocketId === socket.id) {
-                room.hostSocketId = null;
-            }
+        // Preserve the player while their browser changes pages.
+        player.removalTimeout = setTimeout(() => {
+            if (player.socketId || rooms[roomCode] !== room) return;
 
-            io.to(roomCode).emit("lobby updated", {
-                roomCode,
-                players: getPlayerList(room)
-            });
+            room.players = room.players.filter(p => p !== player);
+            room.answers.delete(player.token);
 
-            if (room.players.length === 0) {
+            if (!room.players.length) {
+                clearTimeout(room.gameTimeout);
                 delete rooms[roomCode];
-                console.log("Deleted empty room:", roomCode);
+            } else if (!room.started) {
+                io.to(roomCode).emit("lobby updated", {
+                    roomCode,
+                    players: getPlayerList(room)
+                });
+            } else if (
+                room.phase === "question" &&
+                everyoneAnswered(room)
+            ) {
+                endQuestion(room);
+            } else {
+                sendGameState(room);
             }
-        }
-
-        console.log("Player disconnected:", socket.id);
+        }, 15000);
     });
 });
 
