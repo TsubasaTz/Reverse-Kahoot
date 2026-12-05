@@ -188,8 +188,8 @@ quizForm.addEventListener('submit', async (event) => {
         formStatus.className = 'success';
         formStatus.textContent = 'Quiz saved! ';
         const link = document.createElement('a');
-        link.href = `gameplay.html?quizId=${result.quizId}`;
-        link.textContent = 'Play this quiz';
+        link.href = `quizMaker.html?quizId=${result.quizId}`;
+        link.textContent = 'Create a room with this quiz';
         formStatus.appendChild(link);
     } catch (error) {
         console.error(error);

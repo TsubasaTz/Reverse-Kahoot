@@ -67,6 +67,7 @@
         joinSection.hidden = true;
         lobbySection.hidden = false;
         roomCodeDisplay.textContent = currentRoomCode;
+        document.getElementById("selected-quiz").textContent = response.quizTitle ? `Quiz: ${response.quizTitle}` : "";
         startButton.hidden = !isHost;
         statusMessage.textContent = "";
         showPlayers(response.players);
