@@ -41,29 +41,18 @@ function getPlayerList(room) {
     }));
 }
 
-// Load the newest published quiz once for the entire room.
-async function loadGameQuestions() {
-    const [rows] = await getPool().query(`
+// Load the quiz chosen by the host once for the entire room.
+async function loadGameQuestions(quizId) {
+    const [rows] = await getPool().execute(`
         SELECT q.question_id, q.question_text, q.question_kind,
             COALESCE(q.time_seconds, z.default_time_seconds) AS time_seconds,
             o.option_id, o.option_text, o.is_correct
         FROM questions q
         JOIN quizzes z ON z.quiz_id = q.quiz_id
         LEFT JOIN answer_options o ON o.question_id = q.question_id
-        WHERE q.quiz_id = (
-            SELECT z2.quiz_id
-            FROM quizzes z2
-            WHERE z2.is_published = 1 AND EXISTS (
-                SELECT 1
-                FROM questions q2
-                WHERE q2.quiz_id = z2.quiz_id
-                    AND q2.question_kind = 'NORMAL'
-            )
-            ORDER BY z2.quiz_id DESC
-            LIMIT 1
-        )
+        WHERE q.quiz_id = ? AND z.is_published = 1
         ORDER BY q.question_order, o.option_order, o.option_id
-    `);
+    `, [quizId]);
 
     const loaded = new Map();
 
@@ -110,7 +99,7 @@ async function loadGameQuestions() {
     const bonus = all.filter(question => question.isBonus);
 
     if (!regular.length) {
-        throw new Error("No published quiz has regular questions.");
+        throw new Error("The selected quiz has no published regular questions.");
     }
 
     return regular.flatMap((question, index) => {
@@ -129,6 +118,8 @@ function getGameState(room, player) {
     const current = room.questions[room.questionIndex];
 
     return {
+        quizId: room.quizId,
+        quizTitle: room.quizTitle,
         phase: room.phase,
         questionIndex: room.questionIndex,
         totalQuestions: room.questions.length,
@@ -202,12 +193,44 @@ app.get("/", (req, res) => {
 });
 
 io.on("connection", socket => {
-    socket.on("create room", callback => {
+    socket.on("create room", async (data, callback) => {
+        // Older clients send only an acknowledgement callback.
+        if (typeof data === "function") {
+            callback = data;
+            data = null;
+        }
+        if (typeof callback !== "function") return;
+        const quizId = data?.quizId;
+        if (!Number.isSafeInteger(quizId) || quizId < 1) {
+            return callback({ ok: false, message: "Choose a quiz before creating a room." });
+        }
+
+        let quiz;
+        try {
+            const [quizzes] = await getPool().execute(`
+                SELECT z.quiz_id, z.title FROM quizzes z
+                WHERE z.quiz_id = ? AND z.is_published = 1
+                    AND EXISTS (
+                        SELECT 1 FROM questions q
+                        WHERE q.quiz_id = z.quiz_id AND q.question_kind = 'NORMAL'
+                    )
+            `, [quizId]);
+            quiz = quizzes[0];
+        } catch (error) {
+            console.error("Could not select quiz:", error.code || error.message);
+            return callback({ ok: false, message: "Could not load the selected quiz. Please try again." });
+        }
+        if (!quiz) {
+            return callback({ ok: false, message: "That quiz is unavailable or has no regular questions. Choose another quiz." });
+        }
+
         const roomCode = generateRoomCode();
         const hostToken = require("crypto").randomUUID();
 
         rooms[roomCode] = {
             hostToken,
+            quizId: Number(quiz.quiz_id),
+            quizTitle: quiz.title,
             players: [],
             started: false,
             starting: false,
@@ -219,7 +242,7 @@ io.on("connection", socket => {
             gameTimeout: null
         };
 
-        callback({ ok: true, roomCode, hostToken });
+        callback({ ok: true, roomCode, hostToken, quizId: Number(quiz.quiz_id), quizTitle: quiz.title });
     });
 
     socket.on("join-room", (data, callback) => {
@@ -291,6 +314,8 @@ io.on("connection", socket => {
         callback({
             ok: true,
             roomCode,
+            quizId: room.quizId,
+            quizTitle: room.quizTitle,
             players: getPlayerList(room),
             isHost: player.isHost,
             gameState: room.started ? getGameState(room, player) : null
@@ -331,7 +356,7 @@ io.on("connection", socket => {
         room.starting = true;
 
         try {
-            const questions = await loadGameQuestions();
+            const questions = await loadGameQuestions(room.quizId);
 
             if (rooms[roomCode] !== room) {
                 return callback({
