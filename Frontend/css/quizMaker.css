@@ -74,6 +74,53 @@ body {
     color: #5e5878;
 }
 
+.quiz-picker {
+    margin: 26px 0;
+    text-align: left;
+}
+
+.quiz-picker label {
+    display: block;
+    margin-bottom: 10px;
+    font-weight: bold;
+}
+
+#quiz-select {
+    width: 100%;
+    min-height: 48px;
+    padding: 10px 12px;
+    border: 2px solid #dad5ef;
+    background: white;
+    color: #252044;
+    font: inherit;
+}
+
+#quiz-help {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #5e5878;
+}
+
+#quiz-help a {
+    color: #6343a8;
+    font-weight: bold;
+}
+
+#refresh-quizzes {
+    padding: 8px 12px;
+    border: 1px solid #dad5ef;
+    background: #f4f1fc;
+    color: #252044;
+    font: inherit;
+    cursor: pointer;
+}
+
+#quiz-select:focus-visible,
+#refresh-quizzes:focus-visible {
+    outline: 3px solid #6343a8;
+    outline-offset: 3px;
+}
+
 #create-room-button {
     min-width: 220px;
     min-height: 64px;
