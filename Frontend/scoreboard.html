@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Final Leaderboard</title>
+    <link rel="stylesheet" href="./css/scoreboard.css">
+</head>
+<body>
+    <main class="page">
+        <header class="page-heading">
+            <h1><span class="bars" aria-hidden="true"><i></i><i></i><i></i></span>Leaderboard</h1>
+            <span id="player-count">0 players</span>
+        </header>
+
+        <section class="board final-board" aria-labelledby="board-title">
+            <header class="board-heading">
+                <h2 id="board-title">Final Top 5</h2>
+                <span class="limit">Quiz Complete</span>
+            </header>
+            <table aria-labelledby="board-title">
+                <thead>
+                    <tr>
+                        <th scope="col">Rank</th>
+                        <th scope="col">Player</th>
+                        <th scope="col">Points</th>
+                    </tr>
+                </thead>
+                <tbody id="standings">
+                    <tr><td class="empty" colspan="3">Waiting for final results...</td></tr>
+                </tbody>
+            </table>
+        </section>
+
+        <p id="status" role="status" aria-live="polite"></p>
+    </main>
+
+    <script type="module">
+        const standings = document.querySelector("#standings");
+        const playerCount = document.querySelector("#player-count");
+        const status = document.querySelector("#status");
+        const format = new Intl.NumberFormat();
+
+        let entries = [];
+
+        try {
+            entries = JSON.parse(sessionStorage.getItem("quizLeaderboard") || "[]");
+        } catch {
+            entries = [];
+        }
+
+        standings.replaceChildren();
+
+        if (!entries.length) {
+            standings.insertAdjacentHTML(
+                "beforeend",
+                '<tr><td class="empty" colspan="3">Finish a quiz to see the final leaderboard.</td></tr>'
+            );
+            status.textContent = "No live quiz results available.";
+        } else {
+            entries.slice(0, 5).forEach((entry, index) => {
+                const row = standings.insertRow();
+                row.insertCell().textContent = String(index + 1).padStart(2, "0");
+                row.insertCell().textContent = entry.name;
+                row.insertCell().textContent = format.format(entry.points);
+            });
+
+            playerCount.textContent =
+                `${entries.length} ${entries.length === 1 ? "player" : "players"}`;
+            status.textContent = "Final results";
+        }
+    </script>
+</body>
+</html>

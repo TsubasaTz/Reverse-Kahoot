@@ -1,0 +1,421 @@
+* {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: Arial, sans-serif;
+    color: white;
+    background: #1e2326;
+}
+
+.page {
+    width: 92%;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 35px 0 60px;
+}
+
+.page-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 28px;
+}
+
+h1,
+h2,
+p {
+    margin-top: 0;
+}
+
+h1 {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 0;
+    font-size: clamp(32px, 6vw, 48px);
+    font-weight: 900;
+    letter-spacing: 1px;
+    color: white;
+    text-shadow: 0 4px 0 rgba(0, 0, 0, 0.2);
+}
+
+.bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 34px;
+}
+
+.bars i {
+    display: block;
+    width: 8px;
+    background: #15d8fa;
+}
+
+.bars i:nth-child(1) {
+    height: 42%;
+}
+
+.bars i:nth-child(2) {
+    height: 73%;
+}
+
+.bars i:nth-child(3) {
+    height: 100%;
+}
+
+#player-count,
+.limit {
+    color: #d8d2f5;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(320px, 1fr);
+    align-items: start;
+    gap: 24px;
+}
+
+.board,
+.panel {
+    border-radius: 18px;
+    background: white;
+    color: #252044;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+}
+
+.board {
+    overflow: hidden;
+}
+
+.final-board {
+    width: 100%;
+    max-width: 800px;
+    margin: 0 auto;
+}
+
+.board-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 24px;
+    background: #9cbfee;
+}
+
+.board-heading h2 {
+    margin-bottom: 0;
+    font-size: clamp(24px, 4vw, 32px);
+    font-weight: 900;
+    color: #252044;
+}
+
+.limit {
+    padding: 7px 12px;
+    border: 2px solid rgba(37, 32, 68, 0.18);
+    border-radius: 30px;
+    color: #252044;
+    white-space: nowrap;
+}
+
+.board table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.board th {
+    padding: 16px 24px;
+    border-bottom: 2px solid #ddd8ed;
+    color: #5e5878;
+    font-size: 13px;
+    text-align: left;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.board td {
+    padding: 18px 24px;
+    border-bottom: 1px solid #e8e5f2;
+    font-size: 18px;
+    font-weight: bold;
+}
+
+.board th:first-child,
+.board td:first-child:not([colspan]) {
+    width: 18%;
+}
+
+.board th:last-child,
+.board td:last-child:not([colspan]) {
+    text-align: right;
+}
+
+.board tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.board tbody tr:first-child td:not([colspan]) {
+    color: #252044;
+}
+
+.board td:last-child:not([colspan]) {
+    color: #6343a8;
+    font-size: 22px;
+}
+
+.board .empty {
+    padding: 64px 24px;
+    color: #77728b;
+    text-align: center;
+    font-weight: normal;
+}
+
+.controls {
+    display: grid;
+    gap: 16px;
+}
+
+.panel {
+    padding: 24px;
+}
+
+.panel h2 {
+    margin-bottom: 18px;
+    font-size: 24px;
+    font-weight: 900;
+}
+
+fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+label,
+.result-field legend {
+    display: block;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+input,
+select,
+button {
+    font: inherit;
+}
+
+input:not([type="radio"]),
+select {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 2px solid #ddd8ed;
+    border-radius: 10px;
+    color: #252044;
+    background: white;
+}
+
+input::placeholder {
+    color: #77728b;
+}
+
+.input-action {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+button {
+    min-height: 44px;
+    padding: 10px 16px;
+    border: 0;
+    border-radius: 10px;
+    color: white;
+    background: #9cbfee;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover:enabled {
+    filter: brightness(1.08);
+}
+
+button:active:enabled {
+    transform: translateY(2px);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+#add-button {
+    color: #252044;
+}
+
+:is(input, select, button):focus-visible,
+.choices input:focus-visible + span {
+    outline: 4px solid #facc15;
+    outline-offset: 3px;
+}
+
+select {
+    margin-top: 6px;
+}
+
+.player-total {
+    margin: 8px 0 0;
+    color: #5e5878;
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.result-field {
+    margin: 18px 0;
+}
+
+.result-field legend {
+    margin-bottom: 8px;
+    padding: 0;
+}
+
+.choices {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.choices label {
+    position: relative;
+    margin: 0;
+}
+
+.choices input,
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.choices span {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border: 2px solid #ddd8ed;
+    border-radius: 10px;
+    background: #f4f1fc;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+.choices input:checked + span {
+    border-color: #22c55e;
+    background: #22c55e;
+    color: #102517;
+}
+
+.numbers {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.numbers input {
+    display: block;
+    margin-top: 6px;
+}
+
+.primary {
+    width: 100%;
+    margin-top: 18px;
+    background: #22c55e;
+    color: #102517;
+}
+
+#score-controls:disabled {
+    opacity: 0.55;
+}
+
+.choices input:disabled + span {
+    cursor: not-allowed;
+}
+
+input:disabled,
+select:disabled {
+    background: #f4f1fc;
+}
+
+#status {
+    min-height: 24px;
+    margin: 0;
+    color: #d8d2f5;
+    font-size: 15px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#status:empty {
+    display: none;
+}
+
+@media (max-width: 760px) {
+    .layout {
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    .page {
+        width: 94%;
+        padding-top: 25px;
+    }
+
+    .board .empty {
+        padding: 32px 12px;
+    }
+}
+
+@media (max-width: 500px) {
+    .page-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .input-action,
+    .choices,
+    .numbers {
+        grid-template-columns: 1fr;
+    }
+
+    .input-action {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    #add-button {
+        width: 100%;
+    }
+
+    .board th,
+    .board td {
+        padding-right: 16px;
+        padding-left: 16px;
+    }
+}

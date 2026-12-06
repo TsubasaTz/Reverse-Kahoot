@@ -36,9 +36,22 @@ function generateRoomCode() {
 function getPlayerList(room) {
     return room.players.map((player, index) => ({
         id: player.token,
-        name: `Player ${index + 1}`,
+        name: player.name,
         isHost: player.isHost
     }));
+}
+
+function getLeaderboard(room, limit = 5) {
+    return [...room.scores.entries()]
+        .map(([playerId, score]) => {
+            const player = room.players.find(entry => entry.token === playerId);
+            return {
+                name: player?.name || "Unknown player",
+                points: score
+            };
+        })
+        .sort((left, right) => right.points - left.points || left.name.localeCompare(right.name))
+        .slice(0, limit);
 }
 
 // Load the quiz chosen by the host once for the entire room.
@@ -127,6 +140,10 @@ function getGameState(room, player) {
         serverNow: Date.now(),
         submitted: room.answers.has(player.token),
         isCorrect: room.answers.get(player.token) ?? null,
+        leaderboard: getLeaderboard(
+            room,
+            room.phase === "finished" ? 5 : room.players.length
+        ),
 
         question: current ? {
             question: current.question,
@@ -238,6 +255,7 @@ io.on("connection", socket => {
             questions: [],
             questionIndex: 0,
             answers: new Map(),
+            scores: new Map(),
             deadline: null,
             gameTimeout: null
         };
@@ -298,10 +316,12 @@ io.on("connection", socket => {
         if (!player) {
             player = {
                 token: data.playerToken,
+                name: `Player ${room.players.length + 1}`,
                 isHost
             };
 
             room.players.push(player);
+            room.scores.set(player.token, 0);
         }
 
         clearTimeout(player.removalTimeout);
@@ -416,7 +436,16 @@ io.on("connection", socket => {
             });
         }
 
-        room.answers.set(player.token, data.answerIndex === question.correctAnswer);
+        const isCorrect = data.answerIndex === question.correctAnswer;
+        room.answers.set(player.token, isCorrect);
+
+        if (isCorrect) {
+            const secondsLeft = Math.max(0, (room.deadline - Date.now()) / 1000);
+            const basePoints = 100;
+            const timeBonus = (basePoints / question.timeLimit) * secondsLeft;
+            const earned = Math.trunc(basePoints + timeBonus);
+            room.scores.set(player.token, (room.scores.get(player.token) || 0) + earned);
+        }
 
         callback({ ok: true });
 
