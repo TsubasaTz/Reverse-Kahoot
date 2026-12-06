@@ -16,6 +16,36 @@
     const feedbackPanel = document.getElementById("feedback-panel");
     const feedbackTitle = document.getElementById("feedback-title");
     const feedbackMessage = document.getElementById("feedback-message");
+    const liveScoreboardList = document.getElementById("live-scoreboard-list");
+
+    function renderLiveScores(entries) {
+        liveScoreboardList.replaceChildren();
+
+        if (!entries?.length) {
+            const item = document.createElement("li");
+            item.textContent = "Waiting for scores...";
+            liveScoreboardList.append(item);
+            return;
+        }
+
+        entries.slice(0, 5).forEach((entry, index) => {
+            const item = document.createElement("li");
+
+            const rank = document.createElement("span");
+            rank.className = "live-rank";
+            rank.textContent = `${index + 1}.`;
+
+            const name = document.createElement("span");
+            name.textContent = entry.name;
+
+            const points = document.createElement("span");
+            points.className = "live-points";
+            points.textContent = new Intl.NumberFormat().format(entry.points);
+
+            item.append(rank, name, points);
+            liveScoreboardList.append(item);
+        });
+    }
 
     function showFeedback(title, message, style = "") {
         feedbackPanel.hidden = false;
@@ -32,6 +62,7 @@
 
     function displayQuestion(nextState) {
         state = nextState;
+        renderLiveScores(state.leaderboard);
 
         if (state.submitted || state.phase !== "question") {
             submitting = false;
@@ -54,6 +85,13 @@
                 "The room has completed the quiz.",
                 "correct"
             );
+            sessionStorage.setItem(
+                "quizLeaderboard",
+                JSON.stringify(state.leaderboard || [])
+            );
+            setTimeout(() => {
+                window.location.href = "scoreboard.html";
+            }, 1200);
             return;
         }
 
