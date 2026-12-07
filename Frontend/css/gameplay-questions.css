@@ -1,5 +1,3 @@
-/* Question card, answer choices, feedback, and responsive styles. */
-
 .question-section {
     padding: 35px;
     margin: 25px 0;
@@ -89,6 +87,47 @@
 #feedback-panel.incorrect {
     background: #991b1b;
     border: 2px solid #f87171;
+}
+
+.live-scoreboard {
+    margin-top: 25px;
+    padding: 18px 24px;
+    border-radius: 15px;
+    background: rgba(255, 255, 255, 0.12);
+}
+
+.live-scoreboard h2 {
+    margin: 0 0 12px;
+    text-align: center;
+}
+
+.live-scoreboard ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.live-scoreboard li {
+    display: grid;
+    grid-template-columns: 45px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 10px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.live-scoreboard li:last-child {
+    border-bottom: 0;
+}
+
+.live-rank,
+.live-points {
+    font-weight: 900;
+}
+
+.live-points {
+    color: #9cbfee;
 }
 
 @keyframes feedback-appear {

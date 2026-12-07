@@ -40,13 +40,21 @@
             <div id="answer-container" class="answer-grid"></div>
         </section>
 
+        <section class="live-scoreboard" aria-labelledby="live-scoreboard-title">
+            <h2 id="live-scoreboard-title">Live Scores</h2>
+            <ol id="live-scoreboard-list">
+                <li>Waiting for scores...</li>
+            </ol>
+        </section>
+
         <section id="feedback-panel" aria-live="polite" hidden>
             <h2 id="feedback-title"></h2>
             <p id="feedback-message"></p>
         </section>
     </main>
 
-    <script src="js/questions.js"></script>
+    <script src="https://cs4440--reverse-kahoot--dkjmpzy2sfbg.code.run/socket.io/socket.io.js"></script>
+    <script src="js/socket.js"></script>
     <script src="js/timer.js"></script>
     <script src="js/bonusPowerups.js"></script>
     <script src="js/gameplay.js"></script>

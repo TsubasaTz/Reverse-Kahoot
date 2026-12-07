@@ -1,4 +1,3 @@
-
 let timerInterval = null;
 let timeLeft = 30;
 

@@ -1,5 +1,10 @@
+
 * {
     box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
 }
 
 body {
@@ -19,14 +24,65 @@ body {
 }
 
 h1 {
-    margin-bottom: 10px;
     font-size: clamp(32px, 6vw, 48px);
 }
 
-header p {
+header p,
+.waiting-message {
     color: #d0cbe8;
     font-size: 18px;
 }
+
+/* Join room */
+
+.join-section {
+    max-width: 500px;
+    margin: 60px auto;
+    padding: 35px 25px;
+    background-color: #2c3335;
+}
+
+.join-section h2 {
+    margin-top: 0;
+    margin-bottom: 25px;
+}
+
+#room-code-input {
+    width: 100%;
+    padding: 16px;
+    margin-bottom: 15px;
+    border: 2px solid #555;
+    background-color: white;
+    color: #222;
+    font-size: 22px;
+    text-align: center;
+    letter-spacing: 5px;
+}
+
+button {
+    padding: 16px 25px;
+    border: none;
+    background-color: #9cbfee;
+    color: white;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+#join-button {
+    width: 100%;
+}
+
+button:hover {
+    filter: brightness(1.1);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Room details */
 
 .lobby-controls {
     display: grid;
@@ -39,14 +95,12 @@ header p {
 
 .room-info {
     padding: 25px;
-    border-radius: 20px;
     background-color: white;
     color: #282347;
 }
 
 .room-info h2 {
     margin: 0;
-    font-size: 20px;
 }
 
 #room-code {
@@ -60,19 +114,42 @@ header p {
     color: #555;
 }
 
+.start-button {
+    background-color: #22c55e;
+    color: #102517;
+    font-size: 22px;
+}
+
+/* Players */
+
+.players-section {
+    padding: 25px;
+    background-color: #2c3335;
+}
+
+.players-section h2 {
+    margin-top: 0;
+}
+
+#player-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    padding: 0;
+    margin: 20px 0 0;
+    list-style: none;
+}
+
 .player-card {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 12px;
-    min-width: 0;
     padding: 25px 15px;
-    border-radius: 15px;
     background-color: white;
     color: #282347;
     font-size: 20px;
     font-weight: bold;
-    overflow-wrap: anywhere;
 }
 
 .host-card {
@@ -85,65 +162,32 @@ header p {
     align-items: center;
     width: 55px;
     height: 55px;
-    border-radius: 50%;
     background-color: #ece9f7;
-    font-size: 26px;
+    color: #282347;
+    font-size: 24px;
 }
 
 .host-label {
     padding: 5px 12px;
-    border-radius: 20px;
     background-color: #d9fbe5;
     color: #166534;
     font-size: 13px;
 }
 
-.start-button {
-    padding: 18px 30px;
-    border-radius: 12px;
-    background-color: #22c55e;
-    color: #102517;
-    font-size: 22px;
-    font-weight: bold;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.start-button:hover {
-    background-color: #1eae53;
-}
-
-a:focus-visible {
-    outline: 3px solid white;
-    outline-offset: 4px;
-}
-
-.players-section {
-    padding: 25px;
-    border-radius: 20px;
-    background-color: #2c3335;
-}
-
-.players-section h2 {
-    margin-top: 0;
-    margin-bottom: 8px;
-}
-
-.waiting-message {
-    color: #d0cbe8;
-}
-
-#player-list {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 16px;
-    padding: 0;
-    margin: 20px 0 0;
-    list-style: none;
-}
-
 .waiting-message {
     margin-top: 30px;
+}
+
+.status-message {
+    min-height: 24px;
+    margin-top: 20px;
+    color: #ffaaaa;
+}
+
+.back-link {
+    display: inline-block;
+    margin-top: 20px;
+    color: #15d8fa;
 }
 
 @media (max-width: 700px) {
@@ -152,6 +196,6 @@ a:focus-visible {
     }
 
     .start-button {
-        justify-self: center;
+        width: 100%;
     }
 }
