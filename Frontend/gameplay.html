@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="css/gameplay-base.css">
     <link rel="stylesheet" href="css/gameplay-questions.css">
     <link rel="stylesheet" href="css/gameplay-bonus.css">
+    <link rel="stylesheet" href="css/gameplay-powerups.css">
 </head>
 <body>
     <main class="game-container">
@@ -23,6 +24,16 @@
             <h2 id="timer">30</h2>
         </section>
 
+         <section id="powerup-panel" class="powerup-panel" aria-live="polite">
+             <p class="powerup-label">Your Power-Up</p>
+              <strong id="powerup-name">None yet</strong>
+             <p id="powerup-description">
+        Answer a bonus question correctly to earn an item.
+             </p>
+        </section>
+
+        
+
         <section class="question-section">
             <p id="question-type-label" hidden>BONUS QUESTION</p>
             <h2 id="question-text">Loading question...</h2>
@@ -37,6 +48,7 @@
 
     <script src="js/questions.js"></script>
     <script src="js/timer.js"></script>
+    <script src="js/bonusPowerups.js"></script>
     <script src="js/gameplay.js"></script>
 </body>
 </html>
