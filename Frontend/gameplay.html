@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="css/gameplay-base.css">
     <link rel="stylesheet" href="css/gameplay-questions.css">
     <link rel="stylesheet" href="css/gameplay-bonus.css">
+    <link rel="stylesheet" href="css/gameplay-powerups.css">
 </head>
 <body>
     <main class="game-container">
@@ -21,6 +22,21 @@
         <section class="timer-section">
             <p>Time remaining</p>
             <h2 id="timer">30</h2>
+        </section>
+
+         <section id="powerup-panel" class="powerup-panel" aria-live="polite">
+             <p class="powerup-label">Your Power-Up</p>
+              <strong id="powerup-name">None yet</strong>
+             <p id="powerup-description">
+        Answer a bonus question correctly to earn an item.
+             </p>
+            <div class="powerup-controls">
+                <label id="powerup-target-label" for="powerup-target" hidden>Blue Shell target</label>
+                <select id="powerup-target" hidden></select>
+                <button id="powerup-activate" type="button" hidden>Activate power-up</button>
+                <p id="powerup-effects" aria-live="polite"></p>
+                <p id="powerup-status" role="status"></p>
+            </div>
         </section>
 
         <section class="question-section">
@@ -45,6 +61,7 @@
     <script src="https://cs4440--reverse-kahoot--dkjmpzy2sfbg.code.run/socket.io/socket.io.js"></script>
     <script src="js/socket.js"></script>
     <script src="js/timer.js"></script>
+    <script src="js/bonusPowerups.js"></script>
     <script src="js/gameplay.js"></script>
 </body>
 </html>

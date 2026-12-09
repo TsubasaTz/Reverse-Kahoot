@@ -1,0 +1,52 @@
+/* Isolated styles for the power-up preview inventory. */
+.powerup-panel {
+    margin: 16px 0 22px;
+    padding: 16px 22px;
+    border: 2px solid #64748b;
+    border-radius: 16px;
+    background: #303841;
+    text-align: center;
+}
+
+.powerup-panel.has-item {
+    border-color: #c084fc;
+    background: #3b2757;
+    box-shadow: 0 0 18px rgba(192, 132, 252, 0.18);
+}
+
+.powerup-panel .powerup-label {
+    margin: 0 0 7px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    font-size: 12px;
+    font-weight: bold;
+    color: #d8b4fe;
+}
+
+#powerup-name {
+    display: block;
+    font-size: clamp(19px, 3vw, 24px);
+}
+
+#powerup-description {
+    margin: 8px 0 0;
+    font-size: 14px;
+    color: #e2e8f0;
+}
+
+.powerup-controls {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+.powerup-controls [hidden] { display: none; }
+#powerup-target, #powerup-activate {
+    padding: 9px 12px;
+    border-radius: 8px;
+    font: inherit;
+}
+#powerup-activate { background: #a855f7; color: white; border: 0; cursor: pointer; }
+#powerup-activate:disabled { opacity: 0.5; cursor: not-allowed; }
+#powerup-effects { color: #bae6fd; margin: 4px 0; }
+#powerup-status { color: #f5d0fe; margin: 4px 0; }

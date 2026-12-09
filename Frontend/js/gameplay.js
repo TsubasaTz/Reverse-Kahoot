@@ -17,6 +17,11 @@
     const feedbackTitle = document.getElementById("feedback-title");
     const feedbackMessage = document.getElementById("feedback-message");
     const liveScoreboardList = document.getElementById("live-scoreboard-list");
+    const activateButton = document.getElementById("powerup-activate");
+    const targetSelect = document.getElementById("powerup-target");
+    const targetLabel = document.getElementById("powerup-target-label");
+    const effectsLabel = document.getElementById("powerup-effects");
+    const powerupStatus = document.getElementById("powerup-status");
 
     function renderLiveScores(entries) {
         liveScoreboardList.replaceChildren();
@@ -63,6 +68,9 @@
     function displayQuestion(nextState) {
         state = nextState;
         renderLiveScores(state.leaderboard);
+        // Server owns items and active effects; never award them in the browser.
+        window.bonusPowerups.syncInventory(state.powerUp?.inventory ?? null);
+        renderPowerupControls();
 
         if (state.submitted || state.phase !== "question") {
             submitting = false;
@@ -164,6 +172,71 @@
             timeUp();
         }
     }
+
+    function renderPowerupControls() {
+        const powerUp = state?.powerUp;
+        const type = powerUp?.inventory;
+        activateButton.hidden = !type;
+        activateButton.disabled = !powerUp?.canActivate || !socket.connected;
+
+        const showTargets = type === "BLUE_SHELL";
+        targetSelect.hidden = !showTargets;
+        targetLabel.hidden = !showTargets;
+        const oldTarget = targetSelect.value;
+        targetSelect.replaceChildren();
+        (powerUp?.targets || []).forEach(target => {
+            const option = document.createElement("option");
+            option.value = target.id;
+            option.textContent = target.name;
+            targetSelect.append(option);
+        });
+        if ([...targetSelect.options].some(option => option.value === oldTarget)) {
+            targetSelect.value = oldTarget;
+        }
+        if (showTargets && targetSelect.options.length === 0) {
+            activateButton.disabled = true;
+        }
+
+        const effects = [];
+        if (powerUp?.multiplierQueued) {
+            effects.push(`${powerUp.nextMultiplier}× next regular question`);
+        }
+        if (powerUp?.shieldRoundsLeft > 0) {
+            effects.push(`Shield: ${powerUp.shieldRoundsLeft} regular question(s) left`);
+        }
+        if (powerUp?.debuffNextQuestion) {
+            effects.push("Blue Shell debuff: 0.5× next regular question");
+        }
+        effectsLabel.textContent = effects.length
+            ? `Active effects: ${effects.join(" • ")}`
+            : "No active effects";
+    }
+
+    activateButton.addEventListener("click", () => {
+        if (!state?.powerUp?.canActivate || !socket.connected) return;
+        const targetId = state.powerUp.inventory === "BLUE_SHELL"
+            ? targetSelect.value
+            : null;
+        activateButton.disabled = true;
+        powerupStatus.textContent = "Activating...";
+        socket.timeout(10000).emit("activate-powerup", { targetId }, (error, response) => {
+            if (error || !response?.ok) {
+                powerupStatus.textContent = response?.message || "Activation failed. Try again.";
+                renderPowerupControls();
+                return;
+            }
+            const result = response.outcome;
+            if (result.type === "MULTIPLIER") {
+                powerupStatus.textContent = `Multiplier ready: ${result.multiplier}×`;
+            } else if (result.type === "SHIELD") {
+                powerupStatus.textContent = "Shield activated for two regular questions!";
+            } else {
+                powerupStatus.textContent = result.blocked
+                    ? "Blue Shell hit a shield and was blocked!"
+                    : "Blue Shell applied to your target!";
+            }
+        });
+    });
 
     function rejoinGame() {
         if (!roomCode || !playerToken) {
