@@ -36,6 +36,10 @@ class PowerUpRooms {
     return this.getRoom(roomCode).addPlayer(playerId);
   }
 
+  removePlayer(roomCode, playerId) {
+    return this.getRoom(roomCode).removePlayer(playerId);
+  }
+
   // Call only after the SERVER validates a correct BONUS answer.
   // The bonus question isn't scored by this module.
   grantRandomBonus(roomCode, playerId) {

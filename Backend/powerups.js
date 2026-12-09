@@ -1,8 +1,8 @@
 "use strict";
 
-// Reverse Kahoot - standalone, server-side power-up prototype.
+// Reverse Kahoot power-up mechanics.
 // One PowerUpManager instance should be created per multiplayer room.
-// This is NOT wired to the team's existing GitHub repository yet.
+// Bonus inventory is now synchronized; activation and scoring integration come next.
 
 const POWER_UPS = Object.freeze({
   MULTIPLIER: "MULTIPLIER",
@@ -42,6 +42,10 @@ class PowerUpManager {
     const player = this.players.get(id);
     if (!player) throw new Error(`Unknown player: ${id}`);
     return player;
+  }
+
+  removePlayer(id) {
+    return this.players.delete(id);
   }
 
   _requireIntermission() {

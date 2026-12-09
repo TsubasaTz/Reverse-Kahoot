@@ -33,3 +33,20 @@
     font-size: 14px;
     color: #e2e8f0;
 }
+
+.powerup-controls {
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    margin-top: 12px;
+}
+.powerup-controls [hidden] { display: none; }
+#powerup-target, #powerup-activate {
+    padding: 9px 12px;
+    border-radius: 8px;
+    font: inherit;
+}
+#powerup-activate { background: #a855f7; color: white; border: 0; cursor: pointer; }
+#powerup-activate:disabled { opacity: 0.5; cursor: not-allowed; }
+#powerup-effects { color: #bae6fd; margin: 4px 0; }
+#powerup-status { color: #f5d0fe; margin: 4px 0; }

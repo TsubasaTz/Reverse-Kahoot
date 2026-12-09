@@ -1,8 +1,8 @@
 "use strict";
 
-// LOCAL UI PROTOTYPE: awards are simulated in the browser until the
-// multiplayer backend and Socket.IO events are implemented.
-// Do NOT trust this file to award points or inventory in a real match.
+// Browser inventory display: the real multiplayer server awards items.
+// The legacy award() method is retained for earlier standalone tests,
+// but gameplay.js must display inventory received from game-state.
 (function (root) {
     const POWER_UPS = Object.freeze(["MULTIPLIER", "SHIELD", "BLUE_SHELL"]);
     const DETAILS = Object.freeze({
@@ -16,7 +16,7 @@
         }),
         BLUE_SHELL: Object.freeze({
             name: "🐚 Blue Shell",
-            description: "Later you will be able to choose a player to debuff."
+            description: "Choose another player to halve their next regular question's points."
         })
     });
 
@@ -45,6 +45,15 @@
 
         displayName(type) {
             return DETAILS[type]?.name || "Unknown power-up";
+        }
+
+        // Synchronize the inventory received from the server (also on reconnect).
+        syncInventory(type) {
+            if (type !== null && !POWER_UPS.includes(type)) {
+                throw new Error("Unknown power-up type from server");
+            }
+            this.inventory = type;
+            this.render();
         }
 
         render() {

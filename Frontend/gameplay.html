@@ -30,9 +30,14 @@
              <p id="powerup-description">
         Answer a bonus question correctly to earn an item.
              </p>
+            <div class="powerup-controls">
+                <label id="powerup-target-label" for="powerup-target" hidden>Blue Shell target</label>
+                <select id="powerup-target" hidden></select>
+                <button id="powerup-activate" type="button" hidden>Activate power-up</button>
+                <p id="powerup-effects" aria-live="polite"></p>
+                <p id="powerup-status" role="status"></p>
+            </div>
         </section>
-
-        
 
         <section class="question-section">
             <p id="question-type-label" hidden>BONUS QUESTION</p>

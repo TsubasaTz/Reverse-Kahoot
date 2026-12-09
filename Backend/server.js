@@ -5,6 +5,7 @@ const cors = require("cors");
 const path = require("path");
 const { createQuestionRouter } = require("./question-routes");
 const { getPool } = require("./db");
+const { PowerUpRooms } = require("./powerupRooms");
 
 const app = express();
 const server = http.createServer(app);
@@ -22,6 +23,7 @@ const io = new Server(server, {
 });
 
 const rooms = {};
+const powerUpRooms = new PowerUpRooms();
 
 function generateRoomCode() {
     let code;
@@ -130,6 +132,10 @@ async function loadGameQuestions(quizId) {
 function getGameState(room, player) {
     const current = room.questions[room.questionIndex];
 
+    const itemState = powerUpRooms.playerState(room.roomCode, player.token);
+    const canActivate = room.phase === "feedback" &&
+        room.questions.slice(room.questionIndex + 1).some(question => !question.isBonus);
+
     return {
         quizId: room.quizId,
         quizTitle: room.quizTitle,
@@ -144,6 +150,18 @@ function getGameState(room, player) {
             room,
             room.phase === "finished" ? 5 : room.players.length
         ),
+        // Private to this player: never broadcast another player's inventory.
+        powerUp: {
+            inventory: itemState.inventory,
+            shieldRoundsLeft: itemState.shieldRoundsLeft,
+            multiplierQueued: itemState.multiplierQueued,
+            nextMultiplier: itemState.multiplierQueued ? itemState.nextMultiplier : null,
+            debuffNextQuestion: itemState.debuffNextQuestion,
+            canActivate,
+            targets: room.players
+                .filter(other => other.token !== player.token)
+                .map(other => ({ id: other.token, name: other.name }))
+        },
 
         question: current ? {
             question: current.question,
@@ -181,6 +199,10 @@ function startQuestion(room) {
         room.phase = "finished";
         room.deadline = null;
     } else {
+        // Bonus questions award items; power-up effects are reserved for REGULAR questions.
+        if (!question.isBonus) {
+            powerUpRooms.beginRegularQuestion(room.roomCode);
+        }
         room.phase = "question";
         room.deadline = Date.now() + question.timeLimit * 1000;
 
@@ -196,13 +218,19 @@ function endQuestion(room) {
     if (room.phase !== "question") return;
 
     clearTimeout(room.gameTimeout);
+    const completed = room.questions[room.questionIndex];
+    if (!completed.isBonus) {
+        // Consumes queued effects for unanswered players and advances shield duration.
+        powerUpRooms.endRegularQuestion(room.roomCode);
+    }
     room.phase = "feedback";
     sendGameState(room);
 
+    // Leave time to activate items and choose a Blue Shell target between rounds.
     room.gameTimeout = setTimeout(() => {
         room.questionIndex++;
         startQuestion(room);
-    }, 2000);
+    }, completed.isBonus ? 12000 : 8000);
 }
 
 app.get("/", (req, res) => {
@@ -244,7 +272,9 @@ io.on("connection", socket => {
         const roomCode = generateRoomCode();
         const hostToken = require("crypto").randomUUID();
 
+        powerUpRooms.createRoom(roomCode);
         rooms[roomCode] = {
+            roomCode,
             hostToken,
             quizId: Number(quiz.quiz_id),
             quizTitle: quiz.title,
@@ -322,6 +352,7 @@ io.on("connection", socket => {
 
             room.players.push(player);
             room.scores.set(player.token, 0);
+            powerUpRooms.addPlayer(roomCode, player.token);
         }
 
         clearTimeout(player.removalTimeout);
@@ -439,11 +470,29 @@ io.on("connection", socket => {
         const isCorrect = data.answerIndex === question.correctAnswer;
         room.answers.set(player.token, isCorrect);
 
+        // Award only after the SERVER verifies a correct bonus answer.
+        // Inventory remains one item max; grantRandomBonus safely returns
+        // inventory_full when the player already holds an item.
+        if (isCorrect && question.isBonus) {
+            powerUpRooms.grantRandomBonus(room.roomCode, player.token);
+        }
+
+        let earned = 0;
         if (isCorrect) {
             const secondsLeft = Math.max(0, (room.deadline - Date.now()) / 1000);
             const basePoints = 100;
             const timeBonus = (basePoints / question.timeLimit) * secondsLeft;
-            const earned = Math.trunc(basePoints + timeBonus);
+            earned = Math.trunc(basePoints + timeBonus);
+        }
+
+        if (!question.isBonus) {
+            // ONE authoritative scoreboard: the manager modifies the team's base score.
+            // Also process wrong answers to consume one-question effects consistently.
+            earned = powerUpRooms.scoreRegularAnswer(
+                room.roomCode, player.token, isCorrect, earned
+            ).pointsEarned;
+        }
+        if (earned > 0) {
             room.scores.set(player.token, (room.scores.get(player.token) || 0) + earned);
         }
 
@@ -453,6 +502,29 @@ io.on("connection", socket => {
             endQuestion(room);
         } else {
             sendGameState(room);
+        }
+    });
+
+    socket.on("activate-powerup", (data, callback) => {
+        if (typeof callback !== "function") return;
+        const room = rooms[socket.data.roomCode];
+        const player = room?.players.find(entry => entry.socketId === socket.id);
+
+        if (!player || room.phase !== "feedback") {
+            return callback({ ok: false, message: "Activate between questions, while connected to your room." });
+        }
+        if (!room.questions.slice(room.questionIndex + 1).some(q => !q.isBonus)) {
+            return callback({ ok: false, message: "There are no regular questions left for this item." });
+        }
+
+        const targetId = typeof data?.targetId === "string" ? data.targetId : null;
+        try {
+            // Never accept actor or room IDs from client input; use socket ownership.
+            const outcome = powerUpRooms.activate(room.roomCode, player.token, targetId);
+            callback({ ok: true, outcome });
+            sendGameState(room);
+        } catch (error) {
+            callback({ ok: false, message: error.message });
         }
     });
 
@@ -471,9 +543,11 @@ io.on("connection", socket => {
 
             room.players = room.players.filter(p => p !== player);
             room.answers.delete(player.token);
+            powerUpRooms.removePlayer(roomCode, player.token);
 
             if (!room.players.length) {
                 clearTimeout(room.gameTimeout);
+                powerUpRooms.removeRoom(roomCode);
                 delete rooms[roomCode];
             } else if (!room.started) {
                 io.to(roomCode).emit("lobby updated", {
